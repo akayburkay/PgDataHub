@@ -1,0 +1,66 @@
+name: Release packages
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and archive Windows packages
+        shell: pwsh
+        run: |
+          ./deploy/iis/publish.ps1
+          ./deploy/windows/publish.ps1
+          Compress-Archive publish/iis/* PgDataHub-iis.zip
+          Compress-Archive publish/windows/* PgDataHub-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: PgDataHub-*.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and archive Linux package
+        run: |
+          dotnet publish PgDataHub.csproj -c Release -r linux-x64 --self-contained true -o publish/linux
+          install -Dm644 deploy/iis/pgdatahub.ini publish/linux/data/pgdatahub.ini
+          cp deploy/linux/{README.md,pgdatahub.service} publish/linux/
+          test -x publish/linux/PgDataHub
+          echo 'release-smoke-test' | publish/linux/PgDataHub --hash-admin-password > /dev/null
+          tar -czf PgDataHub-linux-x64.tar.gz -C publish/linux .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-package
+          path: PgDataHub-linux-x64.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "PgDataHub $TAG" --generate-notes packages/PgDataHub-{iis.zip,windows-x64.zip,linux-x64.tar.gz}

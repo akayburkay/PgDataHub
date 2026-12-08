@@ -1,0 +1,19 @@
+[Unit]
+Description=PgDataHub API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pgdatahub
+Group=pgdatahub
+StateDirectory=pgdatahub
+StateDirectoryMode=0700
+WorkingDirectory=/opt/pgdatahub
+Environment=PGDATAHUB_CONFIG_PATH=/var/lib/pgdatahub/pgdatahub.ini
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+ExecStart=/opt/pgdatahub/PgDataHub
+Restart=on-failure
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,44 @@
+# Build
+bin/
+obj/
+publish/
+/PgDataHub/
+/pgdatahub.ini
+/samples/
+.pgdatahub/
+
+# User specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio
+.vs/
+
+# Rider
+.idea/
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+.claude/
+_scan/
+.security-build*/
+.security-test-bin/
+.security-test-obj/
+.timing-build*/
+.timing-verification/
+Tests/TestResults/
+
+.env
+.docker-verification/
+.docker-runtime-test/
+PgDataHub-customers-parcels-poi.postman_collection.json
