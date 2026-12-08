@@ -1,22 +1,20 @@
 # Install on Linux x64
 
-Use a glibc-based x64 Linux host with systemd, the .NET 10 SDK for publishing, and the native dependencies for .NET 10. Run these steps in Bash on the server.
+Use a glibc-based x64 Linux host with systemd and the native dependencies for .NET 10. The package includes the .NET runtime, so the .NET SDK is not required on the server. Run these steps in Bash on the server.
 
-1. From the repository root, publish the self-contained application and copy its configuration template and service file. Then copy the published files to the installation directory.
+1. Download the [Linux package](https://github.com/akayburkay/PgDataHub/releases/latest/download/PgDataHub-linux-x64.tar.gz) and extract it into the installation directory.
 
    ```bash
-   dotnet publish PgDataHub.csproj -c Release -r linux-x64 --self-contained true -o publish/linux
-   install -Dm644 deploy/iis/pgdatahub.ini publish/linux/data/pgdatahub.ini
-   cp deploy/linux/pgdatahub.service publish/linux/
+   curl -fL -o PgDataHub-linux-x64.tar.gz https://github.com/akayburkay/PgDataHub/releases/latest/download/PgDataHub-linux-x64.tar.gz
    sudo mkdir -p /opt/pgdatahub
-   sudo cp -a publish/linux/. /opt/pgdatahub/
+   sudo tar -xzf PgDataHub-linux-x64.tar.gz -C /opt/pgdatahub
    cd /opt/pgdatahub
    ```
 
 2. Install the service definition and create its private settings directory. Use a persistent service account so it can update its configuration.
 
    ```bash
-   sudo useradd --system --user-group --home-dir /var/lib/pgdatahub --shell /usr/sbin/nologin pgdatahub
+   id -u pgdatahub >/dev/null 2>&1 || sudo useradd --system --user-group --home-dir /var/lib/pgdatahub --shell /usr/sbin/nologin pgdatahub
    sudo install -d -m 0700 -o pgdatahub -g pgdatahub /var/lib/pgdatahub
    sudo install -m 0600 -o pgdatahub -g pgdatahub data/pgdatahub.ini /var/lib/pgdatahub/
    sudo install -m 0644 pgdatahub.service /etc/systemd/system/

@@ -23,4 +23,5 @@ New-Item -ItemType Directory -Path $dataPath -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'pgdatahub.ini') -Destination (Join-Path $dataPath 'pgdatahub.ini')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'web.config') -Destination (Join-Path $destination 'web.config') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination (Join-Path $destination 'install.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination (Join-Path $destination 'README.md')
 Write-Output "IIS package ready: $destination"
