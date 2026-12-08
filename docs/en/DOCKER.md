@@ -1,12 +1,12 @@
 # Docker Installation
 
-This setup starts PgDataHub and PostGIS together. Application configuration and PostgreSQL data are persisted in named volumes.
+This setup starts only PgDataHub. Connect it to an existing PostgreSQL server; enable PostGIS on that server only if you use spatial data. Application configuration is persisted in a named volume.
 
 ## Requirements
 
 - Windows/macOS: a current Docker Desktop installation
 - Linux: Docker Engine and Docker Compose v2
-- At least 2 GB of available memory and approximately 2 GB of disk space for images
+- A PostgreSQL server reachable from the container
 
 ```bash
 docker version
@@ -23,21 +23,29 @@ cp .env.example .env
 
 On Windows PowerShell, use `Copy-Item .env.example .env` instead.
 
-Set unique, strong values for at least these entries in `.env`:
+Set the address and credentials of your PostgreSQL server and a strong admin key in `.env`:
 
 ```dotenv
+PGDATAHUB_DB_HOST=your-postgresql-host
+PGDATAHUB_DB_PORT=5432
+PGDATAHUB_DB_NAME=your-database
+PGDATAHUB_DB_USER=your-database-user
 PGDATAHUB_DB_PASSWORD=a-long-random-database-password
 PGDATAHUB_ADMIN_KEY=a-long-random-admin-key-at-least-16-characters
 ```
 
-Start the stack:
+The host must be reachable **from inside the container**. For a PostgreSQL server on the Docker host, use `host.docker.internal` on Docker Desktop. On Linux, use a reachable host address or configure Docker's host gateway. Make sure PostgreSQL accepts connections from the container.
+
+Start PgDataHub:
 
 ```bash
 docker compose -f deploy/docker/docker-compose.yml up -d --build
 docker compose -f deploy/docker/docker-compose.yml ps
 ```
 
-When both services report `healthy`, open <http://localhost:5270/admin/> and sign in with the `PGDATAHUB_ADMIN_KEY` value.
+When `pgdatahub` reports `healthy`, open <http://localhost:5270/admin/> and sign in with the `PGDATAHUB_ADMIN_KEY` value.
+
+If you previously used the bundled `db` service, move its data to your PostgreSQL server before switching `PGDATAHUB_DB_HOST`. After verifying the new connection, `docker compose -f deploy/docker/docker-compose.yml up -d --build --remove-orphans` stops the old database container. Its old Docker volume remains until you remove it separately.
 
 ## Verify the Installation
 
@@ -51,12 +59,10 @@ The health endpoints should report `ok` and `ready`. `/metadata` should return `
 
 ```bash
 docker compose -f deploy/docker/docker-compose.yml logs -f pgdatahub
-docker compose -f deploy/docker/docker-compose.yml logs -f db
 ```
 
 ## Configuration and Persistence
 
-- PostgreSQL data is stored in the `pgdatahub_postgres` volume.
 - Application configuration is stored in the `pgdatahub_config` volume.
 - On first startup, a secure template is copied into the configuration volume.
 - Database connection values are applied from the Compose environment.
@@ -66,9 +72,7 @@ docker compose -f deploy/docker/docker-compose.yml logs -f db
 
 PgDataHub is published only on `127.0.0.1:5270` by default. Change `PGDATAHUB_PORT` in `.env` and run `docker compose -f deploy/docker/docker-compose.yml up -d` to use another port.
 
-## Use an Existing PostgreSQL Server
-
-The default Compose file creates its own PostGIS service. For an external database, set the `PGDATAHUB_DB_*` values to the target server and use a Compose override that removes `depends_on: db`. Grant the database user only the minimum permissions required for the schemas and objects being exposed.
+Grant the database user only the minimum permissions required for the schemas and objects being exposed.
 
 ## Upgrade
 
@@ -78,15 +82,11 @@ docker compose -f deploy/docker/docker-compose.yml up -d --build
 docker compose -f deploy/docker/docker-compose.yml ps
 ```
 
-Named volumes are preserved. Take a backup before production upgrades.
+The application configuration volume is preserved. Back up application configuration and your PostgreSQL server before production upgrades.
 
 ## Backup
 
-Create a PostgreSQL dump:
-
-```bash
-docker compose -f deploy/docker/docker-compose.yml exec -T db pg_dump -U pgdatahub -d pgdatahub -Fc > pgdatahub.dump
-```
+Back up PostgreSQL using the backup procedure for your existing server. This Compose file does not run or store the database.
 
 Export application configuration:
 
@@ -104,13 +104,13 @@ Stop services while preserving data:
 docker compose -f deploy/docker/docker-compose.yml down
 ```
 
-`docker compose -f deploy/docker/docker-compose.yml down -v` permanently deletes both PostgreSQL and configuration volumes. Use it only when intentionally erasing all Docker-managed data.
+`docker compose -f deploy/docker/docker-compose.yml down -v` deletes the application configuration volume. It does not delete your PostgreSQL server or its data.
 
 ## Production Security Checklist
 
 - Replace every example value in `.env`, and never commit that file.
 - Use a TLS-terminating reverse proxy such as Caddy, Traefik, or Nginx.
-- Do not publish the database port; the default Compose file does not expose it.
+- Restrict access to your PostgreSQL server to trusted clients.
 - Restrict the administration console to a trusted network or VPN.
 - Give non-admin clients separate API keys and least-privilege roles.
 - Rotate API keys periodically. Raw keys are displayed only once when created.
@@ -131,6 +131,6 @@ services:
 
 Use your deployment's proxy IP and browser origin. The proxy must forward `X-Forwarded-For` and `X-Forwarded-Proto`; the admin login limiter then applies per client IP. Multiple origins use numbered CORS entries. Without an origin list, cross-origin GET requests are allowed and browser credentials are disabled. Managed databases can run without event trigger privileges; metadata still refreshes by polling. See [DOCS.en.md](DOCS.en.md#browser-access-and-reverse-proxies) for the available settings.
 
-If the database is unhealthy in `docker compose -f deploy/docker/docker-compose.yml ps`, inspect `docker compose -f deploy/docker/docker-compose.yml logs db`. Changing `.env` does not retroactively change PostgreSQL credentials inside an already initialized volume.
+If PgDataHub cannot connect to PostgreSQL, check `PGDATAHUB_DB_HOST`, the server's connection permissions, and `docker compose -f deploy/docker/docker-compose.yml logs pgdatahub`. Changing `.env` does not change credentials on the PostgreSQL server.
 
-If Docker Desktop cannot start or reports local socket errors involving paths such as `engine.sock` or `dockerInference`, the failure occurs before Compose or PgDataHub runs. Repair or reset Docker Desktop, or use its official diagnostics. On a healthy Docker installation, this project starts with `docker compose -f deploy/docker/docker-compose.yml up -d` and requires no additional local dependency.
+If Docker Desktop cannot start or reports local socket errors involving paths such as `engine.sock` or `dockerInference`, the failure occurs before Compose or PgDataHub runs. Repair or reset Docker Desktop, or use its official diagnostics.
